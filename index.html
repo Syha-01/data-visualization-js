@@ -19,11 +19,13 @@
             background-color: #f0f2f5;
         }
 
-        #chart {
+        #chart,
+        #region-chart {
             background: white;
             padding: 20px;
             border-radius: 8px;
             box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
         }
 
         .bar {
@@ -42,9 +44,11 @@
 
 <body>
     <h1>Countries Chart Visualizer</h1>
+    <div id="region-chart"></div>
     <div id="chart"></div>
-    <script src="countries.js"></script>
+    <script src="languages.js"></script>
     <script src="bar-chart.js"></script>
+    <script src="region-chart.js"></script>
 </body>
 
 </html>

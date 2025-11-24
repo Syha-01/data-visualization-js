@@ -49,6 +49,21 @@ function fetchLanguageData(languageCode) {
         });
 }
 
+// Function to fetch countries by region
+function fetchRegionData(region) {
+    return fetch(`https://restcountries.com/v3.1/region/${region}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .catch(error => {
+            console.error(`Error fetching countries for region ${region}:`, error);
+            throw error;
+        });
+}
+
 // Pre-fetch data for all languages on page load
 languages.forEach(language => {
     fetchLanguageData(language.code);
