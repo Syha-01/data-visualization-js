@@ -12,9 +12,9 @@ const regionSvg = d3.select("#region-chart")
     .attr("transform", `translate(${regionMargin.left},${regionMargin.top})`);
 
 // Initialize scales
-const regionX = d3.scaleBand()
+const regionX = d3.scalePoint()
     .range([0, regionWidth])
-    .padding(0.3);
+    .padding(0.5);
 
 const regionY = d3.scaleLinear()
     .range([regionHeight, 0]);
@@ -65,18 +65,22 @@ async function createRegionChart() {
         for (const region of regions) {
             try {
                 const data = await fetchRegionData(region);
+                const independentCount = data.filter(c => c.independent).length;
+                const unMemberCount = data.filter(c => c.unMember).length;
                 regionStats.push({
                     region: region,
-                    count: data.length
+                    total: data.length,
+                    independent: independentCount,
+                    unMember: unMemberCount
                 });
-                console.log(`${region}: ${data.length} countries`);
+                console.log(`${region}: Total ${data.length}, Indep ${independentCount}, UN ${unMemberCount}`);
             } catch (error) {
                 console.error(`Failed to fetch ${region}:`, error);
             }
         }
 
-        // Sort by count descending
-        regionStats.sort((a, b) => b.count - a.count);
+        // Sort by total count descending
+        regionStats.sort((a, b) => b.total - a.total);
 
         console.log('Region Stats:', regionStats);
 
@@ -85,7 +89,7 @@ async function createRegionChart() {
 
         // Update scales
         regionX.domain(regionStats.map(d => d.region));
-        regionY.domain([0, d3.max(regionStats, d => d.count)]);
+        regionY.domain([0, d3.max(regionStats, d => d.total)]);
 
         // Update axes
         regionXAxis.call(d3.axisBottom(regionX))
@@ -95,38 +99,85 @@ async function createRegionChart() {
 
         regionYAxis.call(d3.axisLeft(regionY).ticks(10));
 
-        // Create bars
-        regionSvg.selectAll(".region-bar")
-            .data(regionStats)
-            .enter()
-            .append("rect")
-            .attr("class", "region-bar")
-            .attr("x", d => regionX(d.region))
-            .attr("width", regionX.bandwidth())
-            .attr("y", regionHeight)
-            .attr("height", 0)
-            .attr("fill", "forestgreen") // Different color for region chart
-            .on("mouseover", function (event, d) {
-                d3.select(this).style("fill", "darkgreen");
-                // Show tooltip
-                regionSvg.append("text")
-                    .attr("class", "tooltip")
-                    .attr("x", regionX(d.region) + regionX.bandwidth() / 2)
-                    .attr("y", regionY(d.count) - 10)
-                    .attr("text-anchor", "middle")
-                    .style("font-size", "14px")
-                    .style("font-weight", "bold")
-                    .text(`${d.count} countries`);
-            })
-            .on("mouseout", function () {
-                d3.select(this).style("fill", "forestgreen");
-                regionSvg.selectAll(".tooltip").remove();
-            })
-            .transition()
-            .duration(1000)
-            .delay((d, i) => i * 100)
-            .attr("y", d => regionY(d.count))
-            .attr("height", d => regionHeight - regionY(d.count));
+        // Define line generators
+        const lineTotal = d3.line()
+            .x(d => regionX(d.region))
+            .y(d => regionY(d.total));
+
+        const lineIndependent = d3.line()
+            .x(d => regionX(d.region))
+            .y(d => regionY(d.independent));
+
+        const lineUN = d3.line()
+            .x(d => regionX(d.region))
+            .y(d => regionY(d.unMember));
+
+        // Add lines
+        const lines = [
+            { id: 'total', data: regionStats, line: lineTotal, color: 'forestgreen', label: 'Total Countries' },
+            { id: 'independent', data: regionStats, line: lineIndependent, color: 'orange', label: 'Independent' },
+            { id: 'un', data: regionStats, line: lineUN, color: 'dodgerblue', label: 'UN Members' }
+        ];
+
+        lines.forEach(l => {
+            // Path
+            regionSvg.append("path")
+                .datum(l.data)
+                .attr("fill", "none")
+                .attr("stroke", l.color)
+                .attr("stroke-width", 2)
+                .attr("d", l.line);
+
+            // Dots
+            regionSvg.selectAll(`.dot-${l.id}`)
+                .data(l.data)
+                .enter()
+                .append("circle")
+                .attr("class", `dot-${l.id}`)
+                .attr("cx", d => regionX(d.region))
+                .attr("cy", d => regionY(d[l.id === 'total' ? 'total' : l.id === 'independent' ? 'independent' : 'unMember']))
+                .attr("r", 5)
+                .attr("fill", l.color)
+                .on("mouseover", function (event, d) {
+                    d3.select(this).attr("r", 8);
+                    const val = d[l.id === 'total' ? 'total' : l.id === 'independent' ? 'independent' : 'unMember'];
+                    // Show tooltip
+                    regionSvg.append("text")
+                        .attr("class", "tooltip")
+                        .attr("x", regionX(d.region))
+                        .attr("y", regionY(val) - 15)
+                        .attr("text-anchor", "middle")
+                        .style("font-size", "14px")
+                        .style("font-weight", "bold")
+                        .text(`${val} ${l.label}`);
+                })
+                .on("mouseout", function () {
+                    d3.select(this).attr("r", 5);
+                    regionSvg.selectAll(".tooltip").remove();
+                });
+        });
+
+        // Add Legend
+        const legend = regionSvg.append("g")
+            .attr("font-family", "sans-serif")
+            .attr("font-size", 10)
+            .attr("text-anchor", "start")
+            .selectAll("g")
+            .data(lines)
+            .enter().append("g")
+            .attr("transform", (d, i) => `translate(${regionWidth - 100},${i * 20})`);
+
+        legend.append("rect")
+            .attr("x", 0)
+            .attr("width", 19)
+            .attr("height", 19)
+            .attr("fill", d => d.color);
+
+        legend.append("text")
+            .attr("x", 24)
+            .attr("y", 9.5)
+            .attr("dy", "0.32em")
+            .text(d => d.label);
 
     } catch (error) {
         console.error("Failed to create region chart:", error);
