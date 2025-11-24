@@ -8,6 +8,7 @@ const regionSvg = d3.select("#region-chart")
     .append("svg")
     .attr("width", regionWidth + regionMargin.left + regionMargin.right)
     .attr("height", regionHeight + regionMargin.top + regionMargin.bottom)
+    .attr("xmlns", "http://www.w3.org/2000/svg") // Add xmlns for export
     .append("g")
     .attr("transform", `translate(${regionMargin.left},${regionMargin.top})`);
 
@@ -184,6 +185,44 @@ async function createRegionChart() {
         regionChartTitle.text("Error loading region data");
     }
 }
+
+// Function to save chart as PNG
+function saveChartAsPng() {
+    const svgElement = document.querySelector("#region-chart svg");
+    const serializer = new XMLSerializer();
+    const svgString = serializer.serializeToString(svgElement);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = regionWidth + regionMargin.left + regionMargin.right;
+    canvas.height = regionHeight + regionMargin.top + regionMargin.bottom;
+    const ctx = canvas.getContext("2d");
+
+    const img = new Image();
+    const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(svgBlob);
+
+    img.onload = function () {
+        // Draw white background
+        ctx.fillStyle = "white";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.drawImage(img, 0, 0);
+        URL.revokeObjectURL(url);
+
+        const pngUrl = canvas.toDataURL("image/png");
+        const downloadLink = document.createElement("a");
+        downloadLink.href = pngUrl;
+        downloadLink.download = "region-chart.png";
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        document.body.removeChild(downloadLink);
+    };
+
+    img.src = url;
+}
+
+// Add event listener to save button
+document.getElementById("save-region-chart").addEventListener("click", saveChartAsPng);
 
 // Create the chart when page loads
 createRegionChart();
