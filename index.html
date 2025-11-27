@@ -45,7 +45,14 @@
 <body>
     <h1>Countries Chart Visualizer</h1>
     <div id="region-chart"></div>
-    <button id="save-region-chart">Save Region Chart as PNG</button>
+    <div class="controls">
+        <select id="chart-type">
+            <option value="line">Line Chart</option>
+            <option value="bar">Bar Chart</option>
+            <option value="pie">Pie Chart</option>
+        </select>
+        <button id="save-region-chart">Save Region Chart as PNG</button>
+    </div>
     <div id="chart"></div>
 
     <script src="bar-chart.js"></script>
